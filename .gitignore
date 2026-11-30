@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.vite/
+.preview/
+*.log
+.env
+.env.*
+docs/
+AGENTS.md
