@@ -105,7 +105,7 @@ function Home() {
           <figure className="hero-figure">
             <div className="mirror">
               <img
-                src="/images/vestido-jardim.svg"
+                src={`${import.meta.env.BASE_URL}images/vestido-jardim.svg`}
                 alt="Composição ilustrada: vestido floral em moldura oval clara, inspirado nos espelhos da loja."
                 width="600"
                 height="800"
