@@ -39,5 +39,17 @@
     .footer-top>*,.footer-links{min-width:0;max-width:100%}
     .footer-links a,.footer-brand p{overflow-wrap:anywhere}
   }
+  @media(min-width:360px) and (max-width:480px){
+    .hero-layout{display:flex;flex-direction:column;gap:2rem;padding-block:2rem}
+    .hero-copy{max-width:100%}
+    .hero h1{font-size:clamp(2.5rem,11vw,3.25rem)}
+    .hero-description .desktop-break{display:none}
+    .hero .button{width:100%;min-height:48px;white-space:normal;text-align:center}
+    .hero-figure{display:block;width:min(72%,240px);max-width:calc(100% - 2rem);margin:.5rem auto}
+    .hero-figure::before{inset:-8% -15%;background-size:65% auto}
+    .mirror{width:100%;border-width:8px}
+    .hero-figure figcaption{overflow-wrap:anywhere;font-size:.9375rem}
+    .hero-figure figcaption span{font-size:.75rem}
+  }
   @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 }
