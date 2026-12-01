@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  products,
   categories,
   sizes,
   availabilityLabels,
@@ -15,6 +14,12 @@ import {
   purchaseMessage,
   type Filters,
 } from "./catalog";
+
+import { DemoProvider, useDemo } from "./demo/Store";
+import { Administration } from "./demo/Administration";
+import { Checkout } from "./demo/Checkout";
+import { isWaiting } from "./demo/model";
+import "./demo/demo.css";
 
 function currentRoute() {
   const hash = window.location.hash.slice(1) || "/";
@@ -60,7 +65,7 @@ function ProductCard({ product }: { product: Product }) {
             loading="lazy"
           />
           <Availability product={product} />
-          <span className="picture-caption">Ilustração demonstrativa</span>
+          <span className="picture-caption">{product.images[0].src.startsWith('data:') ? 'Imagem local · demonstração' : 'Ilustração demonstrativa'}</span>
         </div>
         <div className="product-info">
           <p className="product-meta">
@@ -78,6 +83,7 @@ function ProductCard({ product }: { product: Product }) {
   );
 }
 function Home() {
+  const { state: { products } } = useDemo();
   return (
     <>
       <section className="hero" aria-labelledby="home-title">
@@ -178,6 +184,7 @@ function Home() {
   );
 }
 function Catalog({ search }: { search: string }) {
+  const { state: { products } } = useDemo();
   const filters = readFilters(search);
   const found = filterProducts(products, filters);
   const active = Object.values(filters).some(Boolean);
@@ -260,7 +267,7 @@ function Catalog({ search }: { search: string }) {
       >
         {found.length}{" "}
         {found.length === 1 ? "peça encontrada" : "peças encontradas"}{" "}
-        <span>· ilustrações de demonstração</span>
+        <span>· imagens de demonstração</span>
       </p>
       {found.length ? (
         <div className="product-grid">
@@ -292,7 +299,8 @@ function Catalog({ search }: { search: string }) {
 }
 function ProductDetail({ product }: { product: Product }) {
   const [selected, setSelected] = useState(0);
-  const dialog = useRef<HTMLDialogElement>(null);
+  const { state } = useDemo();
+  const pending = state.attempts.find(a => a.productId === product.id && isWaiting(a));
   const available = product.availability === "disponivel";
   return (
     <section className="shell detail section">
@@ -307,18 +315,18 @@ function ProductDetail({ product }: { product: Product }) {
         <div className="gallery">
           <figure className="main-picture">
             <img
-              src={product.images[selected].src}
-              alt={product.images[selected].alt}
+              src={(product.images[selected] || product.images[0]).src}
+              alt={(product.images[selected] || product.images[0]).alt}
               width="600"
               height="800"
             />
-            <figcaption>Ilustração demonstrativa · peça fictícia</figcaption>
+            <figcaption>{product.images[0].src.startsWith('data:') ? 'Imagem local · peça fictícia' : 'Ilustração demonstrativa · peça fictícia'}</figcaption>
           </figure>
           <div className="thumbnails" aria-label="Imagens da peça">
             {product.images.map((img, i) => (
               <button
                 type="button"
-                key={img.src}
+                key={i}
                 aria-label={`Ver ${img.label.toLowerCase()}`}
                 aria-pressed={selected === i}
                 onClick={() => setSelected(i)}
@@ -373,19 +381,19 @@ function ProductDetail({ product }: { product: Product }) {
             </p>
             <button
               className="button purchase-button"
-              disabled={!available}
+              disabled={!available && !pending}
               aria-describedby="purchase-explanation"
-              onClick={() => dialog.current?.showModal()}
+              onClick={() => { window.location.hash = `#/checkout/${product.id}`; }}
             >
-              {available
+              {pending ? "Retomar tentativa simulada" : available
                 ? "Compra demonstrativa"
                 : product.availability === "reservada"
                   ? "Peça reservada"
                   : "Peça vendida"}
             </button>
             <p id="purchase-explanation">
-              {available
-                ? "Veja como a compra será apresentada na próxima etapa."
+              {pending ? "Sua reserva nesta aba está ativa. Retome a tentativa para continuar a simulação." : available
+                ? "Confira o resumo e experimente uma compra simulada, sem cobrança."
                 : purchaseMessage(product)}
             </p>
           </div>
@@ -394,58 +402,6 @@ function ProductDetail({ product }: { product: Product }) {
           </a>
         </div>
       </div>
-      <dialog
-        ref={dialog}
-        className="purchase-dialog"
-        aria-labelledby="purchase-title"
-        aria-describedby="purchase-copy"
-      >
-        <div className="dialog-content">
-          <p className="eyebrow">Uma prévia da experiência</p>
-          <h2 id="purchase-title">
-            Este garimpo
-            <br />é uma demonstração.
-          </h2>
-          <p className="purchase-notice">
-            Pagamento simulado — nenhuma cobrança será realizada.
-          </p>
-          <p id="purchase-copy">{purchaseMessage(product)}</p>
-          <p className="dialog-summary">
-            {product.name}
-            <strong>{formatPrice(product.priceCents)}</strong>
-          </p>
-          <button className="button" onClick={() => dialog.current?.close()}>
-            Voltar à peça
-          </button>
-        </div>
-      </dialog>
-    </section>
-  );
-}
-function Administration() {
-  return (
-    <section className="shell section placeholder">
-      <Flower />
-      <p className="eyebrow">Área demonstrativa</p>
-      <h1>
-        Administração
-        <br />
-        de demonstração
-      </h1>
-      <p>
-        O cadastro, a edição de peças e a prévia de imagens locais serão
-        disponibilizados na etapa 3.
-      </p>
-      <div className="placeholder-note">
-        <strong>Esta área ainda não possui formulários ou login.</strong>
-        <p>
-          A vitrine atual usa dados fictícios. Não há autenticação, envio de
-          imagens ou armazenamento remoto.
-        </p>
-      </div>
-      <a className="button" href="#/catalogo">
-        Explorar a vitrine
-      </a>
     </section>
   );
 }
@@ -467,6 +423,10 @@ function NotFound() {
   );
 }
 export default function App() {
+  return <DemoProvider><Storefront /></DemoProvider>;
+}
+function Storefront() {
+  const { state: { products, attempts } } = useDemo();
   const [route, setRoute] = useState(currentRoute);
   const main = useRef<HTMLElement>(null);
   const first = useRef(true);
@@ -477,7 +437,8 @@ export default function App() {
   }, []);
   const id = route.path.startsWith("/peca/") ? route.path.slice(6) : null;
   const product = products.find((p) => p.id === id);
-  const title =
+  const checkoutId = route.path.startsWith("/checkout/") ? route.path.slice(10) : null;
+  const title = checkoutId ? "Checkout demonstrativo" :
     route.path === "/"
       ? "Seu próximo garimpo"
       : route.path === "/catalogo"
@@ -545,7 +506,8 @@ export default function App() {
         </div>
       </header>
       <main id="conteudo" ref={main} tabIndex={-1}>
-        {route.path === "/" ? (
+        {attempts.some(isWaiting) && <aside className="shell active-attempts" aria-label="Reservas desta aba"><strong>Reservas simuladas em andamento</strong>{attempts.filter(isWaiting).map(a => <a key={a.id} href={`#/checkout/${a.productId}`}>Retomar: {a.product.name}</a>)}</aside>}
+        {checkoutId ? <Checkout productId={checkoutId} key={checkoutId} /> : route.path === "/" ? (
           <Home />
         ) : route.path === "/catalogo" ? (
           <Catalog search={route.search} />

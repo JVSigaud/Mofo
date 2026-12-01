@@ -32,5 +32,5 @@ export function catalogHref(filters: Filters): string {
 export function purchaseMessage(product: Product): string {
   if (product.availability === 'reservada') return 'Esta peça está reservada na demonstração e não pode ser comprada.';
   if (product.availability === 'vendida') return 'Esta peça já foi vendida na demonstração e não pode ser comprada.';
-  return 'O checkout simulado será disponibilizado na etapa 3. Nenhuma reserva ou cobrança será criada nesta prévia.';
+  return 'O checkout cria uma reserva somente nesta aba. Pagamento simulado — nenhuma cobrança será realizada.';
 }
