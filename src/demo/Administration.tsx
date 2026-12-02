@@ -21,7 +21,7 @@ export function Administration() {
   return <section className="shell section demo-workspace">
     <div className="demo-heading"><p className="eyebrow">O ateliê da vitrine</p><h1 ref={title} tabIndex={-1}>Administração de demonstração</h1>
       <p>Experimente cadastrar e organizar peças fictícias.</p></div>
-    <div className="demo-notice"><strong>Dados apenas na memória desta aba.</strong><p>Ao recarregar ou fechar a página, as alterações e imagens serão perdidas. Nada é enviado a um servidor. Esta área é aberta, sem login ou proteção real. Use somente dados fictícios.</p></div>
+    <div className="demo-notice"><strong>Dados apenas na memória desta aba.</strong><p>Ao recarregar ou fechar a página, as alterações e imagens serão perdidas. Nada é enviado a um servidor. O login desta área é simulado e não oferece proteção real. Use somente dados fictícios.</p></div>
     <p role="status" className="demo-feedback">{notice}</p>
     {editing ? <ProductEditor key={editing === 'new' ? 'new' : editing.id} product={editing === 'new' ? null : editing}
       onCancel={() => setEditing(null)} onSave={product => {

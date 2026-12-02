@@ -20,6 +20,8 @@ import { Administration } from "./demo/Administration";
 import { Checkout } from "./demo/Checkout";
 import { isWaiting } from "./demo/model";
 import "./demo/demo.css";
+import { AdminSessionProvider } from "./auth/Session";
+import { AdminAccess, AdminLogin } from "./auth/Login";
 
 function currentRoute() {
   const hash = window.location.hash.slice(1) || "/";
@@ -65,7 +67,11 @@ function ProductCard({ product }: { product: Product }) {
             loading="lazy"
           />
           <Availability product={product} />
-          <span className="picture-caption">{product.images[0].src.startsWith('data:') ? 'Imagem local · demonstração' : 'Ilustração demonstrativa'}</span>
+          <span className="picture-caption">
+            {product.images[0].src.startsWith("data:")
+              ? "Imagem local · demonstração"
+              : "Ilustração demonstrativa"}
+          </span>
         </div>
         <div className="product-info">
           <p className="product-meta">
@@ -83,7 +89,9 @@ function ProductCard({ product }: { product: Product }) {
   );
 }
 function Home() {
-  const { state: { products } } = useDemo();
+  const {
+    state: { products },
+  } = useDemo();
   return (
     <>
       <section className="hero" aria-labelledby="home-title">
@@ -101,12 +109,12 @@ function Home() {
               Explore as peças e encontre
               <br className="desktop-break" /> o que combina com você.
             </p>
-            <a className="button button-paper" href="#/catalogo">
+            {/* <a className="button button-paper" href="#/catalogo">
               Vamos garimpar
-            </a>
-            <p className="hero-footnote">
+            </a> */}
+            {/* <p className="hero-footnote">
               Uma vitrine de demonstração, feita para explorar.
-            </p>
+             </p> */}
           </div>
           <figure className="hero-figure">
             <div className="mirror">
@@ -184,7 +192,9 @@ function Home() {
   );
 }
 function Catalog({ search }: { search: string }) {
-  const { state: { products } } = useDemo();
+  const {
+    state: { products },
+  } = useDemo();
   const filters = readFilters(search);
   const found = filterProducts(products, filters);
   const active = Object.values(filters).some(Boolean);
@@ -300,7 +310,9 @@ function Catalog({ search }: { search: string }) {
 function ProductDetail({ product }: { product: Product }) {
   const [selected, setSelected] = useState(0);
   const { state } = useDemo();
-  const pending = state.attempts.find(a => a.productId === product.id && isWaiting(a));
+  const pending = state.attempts.find(
+    (a) => a.productId === product.id && isWaiting(a),
+  );
   const available = product.availability === "disponivel";
   return (
     <section className="shell detail section">
@@ -320,7 +332,11 @@ function ProductDetail({ product }: { product: Product }) {
               width="600"
               height="800"
             />
-            <figcaption>{product.images[0].src.startsWith('data:') ? 'Imagem local · peça fictícia' : 'Ilustração demonstrativa · peça fictícia'}</figcaption>
+            <figcaption>
+              {product.images[0].src.startsWith("data:")
+                ? "Imagem local · peça fictícia"
+                : "Ilustração demonstrativa · peça fictícia"}
+            </figcaption>
           </figure>
           <div className="thumbnails" aria-label="Imagens da peça">
             {product.images.map((img, i) => (
@@ -383,18 +399,24 @@ function ProductDetail({ product }: { product: Product }) {
               className="button purchase-button"
               disabled={!available && !pending}
               aria-describedby="purchase-explanation"
-              onClick={() => { window.location.hash = `#/checkout/${product.id}`; }}
+              onClick={() => {
+                window.location.hash = `#/checkout/${product.id}`;
+              }}
             >
-              {pending ? "Retomar tentativa simulada" : available
-                ? "Compra demonstrativa"
-                : product.availability === "reservada"
-                  ? "Peça reservada"
-                  : "Peça vendida"}
+              {pending
+                ? "Retomar tentativa simulada"
+                : available
+                  ? "Compra demonstrativa"
+                  : product.availability === "reservada"
+                    ? "Peça reservada"
+                    : "Peça vendida"}
             </button>
             <p id="purchase-explanation">
-              {pending ? "Sua reserva nesta aba está ativa. Retome a tentativa para continuar a simulação." : available
-                ? "Confira o resumo e experimente uma compra simulada, sem cobrança."
-                : purchaseMessage(product)}
+              {pending
+                ? "Sua reserva nesta aba está ativa. Retome a tentativa para continuar a simulação."
+                : available
+                  ? "Confira o resumo e experimente uma compra simulada, sem cobrança."
+                  : purchaseMessage(product)}
             </p>
           </div>
           <a className="text-link" href="#/catalogo">
@@ -423,10 +445,18 @@ function NotFound() {
   );
 }
 export default function App() {
-  return <DemoProvider><Storefront /></DemoProvider>;
+  return (
+    <DemoProvider>
+      <AdminSessionProvider>
+        <Storefront />
+      </AdminSessionProvider>
+    </DemoProvider>
+  );
 }
 function Storefront() {
-  const { state: { products, attempts } } = useDemo();
+  const {
+    state: { products, attempts },
+  } = useDemo();
   const [route, setRoute] = useState(currentRoute);
   const main = useRef<HTMLElement>(null);
   const first = useRef(true);
@@ -437,9 +467,12 @@ function Storefront() {
   }, []);
   const id = route.path.startsWith("/peca/") ? route.path.slice(6) : null;
   const product = products.find((p) => p.id === id);
-  const checkoutId = route.path.startsWith("/checkout/") ? route.path.slice(10) : null;
-  const title = checkoutId ? "Checkout demonstrativo" :
-    route.path === "/"
+  const checkoutId = route.path.startsWith("/checkout/")
+    ? route.path.slice(10)
+    : null;
+  const title = checkoutId
+    ? "Checkout demonstrativo"
+    : route.path === "/"
       ? "Seu próximo garimpo"
       : route.path === "/catalogo"
         ? "Catálogo"
@@ -447,7 +480,9 @@ function Storefront() {
           ? product.name
           : route.path === "/administracao"
             ? "Administração de demonstração"
-            : "Página não encontrada";
+            : route.path === "/login"
+              ? "Login administrativo"
+              : "Página não encontrada";
   useEffect(() => {
     document.title = `${title} | Mofo Brechó`;
   }, [title]);
@@ -506,15 +541,31 @@ function Storefront() {
         </div>
       </header>
       <main id="conteudo" ref={main} tabIndex={-1}>
-        {attempts.some(isWaiting) && <aside className="shell active-attempts" aria-label="Reservas desta aba"><strong>Reservas simuladas em andamento</strong>{attempts.filter(isWaiting).map(a => <a key={a.id} href={`#/checkout/${a.productId}`}>Retomar: {a.product.name}</a>)}</aside>}
-        {checkoutId ? <Checkout productId={checkoutId} key={checkoutId} /> : route.path === "/" ? (
+        {attempts.some(isWaiting) && (
+          <aside
+            className="shell active-attempts"
+            aria-label="Reservas desta aba"
+          >
+            <strong>Reservas simuladas em andamento</strong>
+            {attempts.filter(isWaiting).map((a) => (
+              <a key={a.id} href={`#/checkout/${a.productId}`}>
+                Retomar: {a.product.name}
+              </a>
+            ))}
+          </aside>
+        )}
+        {checkoutId ? (
+          <Checkout productId={checkoutId} key={checkoutId} />
+        ) : route.path === "/" ? (
           <Home />
         ) : route.path === "/catalogo" ? (
           <Catalog search={route.search} />
         ) : product ? (
           <ProductDetail product={product} key={product.id} />
         ) : route.path === "/administracao" ? (
-          <Administration />
+          <AdminAccess><Administration /></AdminAccess>
+        ) : route.path === "/login" ? (
+          <AdminLogin />
         ) : (
           <NotFound />
         )}
