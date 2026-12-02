@@ -18,7 +18,7 @@ import {
 import { DemoProvider, useDemo } from "./demo/Store";
 import { Administration } from "./demo/Administration";
 import { Checkout } from "./demo/Checkout";
-import { isWaiting } from "./demo/model";
+import { isWaiting, isPublished } from "./demo/model";
 import "./demo/demo.css";
 import { AdminSessionProvider } from "./auth/Session";
 import { AdminAccess, AdminLogin } from "./auth/Login";
@@ -153,7 +153,7 @@ function Home() {
         </p>
         <div className="product-grid">
           {products
-            .filter((p) => p.availability === "disponivel")
+            .filter((p) => isPublished(p) && p.availability === "disponivel")
             .slice(0, 4)
             .map((p) => (
               <ProductCard key={p.id} product={p} />
@@ -196,7 +196,7 @@ function Catalog({ search }: { search: string }) {
     state: { products },
   } = useDemo();
   const filters = readFilters(search);
-  const found = filterProducts(products, filters);
+  const found = filterProducts(products.filter(isPublished), filters);
   const active = Object.values(filters).some(Boolean);
   function change(key: keyof Filters, value: string) {
     window.location.hash = catalogHref({ ...filters, [key]: value });
@@ -466,7 +466,7 @@ function Storefront() {
     return () => window.removeEventListener("hashchange", update);
   }, []);
   const id = route.path.startsWith("/peca/") ? route.path.slice(6) : null;
-  const product = products.find((p) => p.id === id);
+  const product = products.find((p) => p.id === id && isPublished(p));
   const checkoutId = route.path.startsWith("/checkout/")
     ? route.path.slice(10)
     : null;
@@ -563,7 +563,7 @@ function Storefront() {
         ) : product ? (
           <ProductDetail product={product} key={product.id} />
         ) : route.path === "/administracao" ? (
-          <AdminAccess><Administration /></AdminAccess>
+          <AdminAccess><Administration search={route.search} /></AdminAccess>
         ) : route.path === "/login" ? (
           <AdminLogin />
         ) : (

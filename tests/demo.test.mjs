@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { demoReducer, parsePrice } from '../src/demo/model.ts';
+import { demoReducer, parsePrice, isPublished } from '../src/demo/model.ts';
 import { readLocalImage } from '../src/demo/images.ts';
 
 const piece = { id:'p1', name:'Peça fictícia', availability:'disponivel', priceCents:4800, images:[{src:'example.png',alt:'Exemplo'}] };
@@ -65,4 +65,55 @@ test('preço aceita centavos brasileiros e rejeita formatos ambíguos e valores 
 });
 test('imagens inválidas, disfarçadas, vazias ou acima do limite são rejeitadas antes da prévia',async()=>{
   for(const file of [new File(['<svg/>'],'x.svg',{type:'image/svg+xml'}),new File(['<html/>'],'x.png',{type:'image/png'}),new File([],'empty.png',{type:'image/png'}),new File([new Uint8Array(5242881)],'big.jpg',{type:'image/jpeg'})]) await assert.rejects(readLocalImage(file));
+});
+
+
+test('publicação não altera disponibilidade e peças ocultas bloqueiam novas tentativas',()=>{
+  for(const availability of ['disponivel','reservada','vendida']) {
+    let state=initial(); state.products[0].availability=availability;
+    state=demoReducer(state,{type:'publish',id:'p1',published:false});
+    assert.equal(isPublished(state.products[0]),false);
+    assert.equal(start(state).attempts.length,0);
+    state=demoReducer(state,{type:'publish',id:'p1',published:true});
+    assert.equal(state.products[0].availability,availability);
+  }
+  const draft=demoReducer(initial(),{type:'save',product:{...piece,id:'draft'}});
+  assert.equal(isPublished(draft.products[1]),false);
+});
+test('arquivamento e edição preservam identificadores, valor e histórico da venda',()=>{
+  const paid=finish(start(initial()),'pago');
+  const snapshot=structuredClone(paid.attempts[0]);
+  assert.ok(snapshot.orderId && snapshot.reservationId);
+  assert.equal(snapshot.createdAt,1000); assert.equal(snapshot.endedAt,2000);
+  const edited=demoReducer(paid,{type:'save',product:{...piece,priceCents:9900,name:'Nome novo'}});
+  assert.equal(edited.products[0].availability,'vendida');
+  assert.deepEqual(edited.attempts[0],snapshot);
+  const archived=demoReducer(edited,{type:'remove',id:'p1'});
+  assert.equal(archived.products[0].archived,true);
+  assert.equal(isPublished(archived.products[0]),false);
+  assert.deepEqual(archived.attempts[0],snapshot);
+  assert.equal(isPublished(demoReducer(archived,{type:'publish',id:'p1',published:true}).products[0]),false);
+});
+test('despublicar durante uma reserva mantém a operação e confirmar preserva a despublicação',()=>{
+  const hidden=demoReducer(start(initial()),{type:'publish',id:'p1',published:false});
+  assert.equal(hidden.products[0].availability,'reservada');
+  const paid=finish(hidden,'pago');
+  assert.equal(paid.products[0].availability,'vendida');
+  assert.equal(isPublished(paid.products[0]),false);
+});
+test('cancelamento de pedido/reserva registra origem e nunca desfaz venda confirmada',()=>{
+  for(const cancelledBy of ['pedido','reserva','tentativa']) {
+    const cancelled=demoReducer(start(initial()),{type:'finish',id:'a1',status:'cancelado',cancelledBy,now:2000});
+    assert.equal(cancelled.attempts[0].cancelledBy,cancelledBy);
+    assert.equal(cancelled.products[0].availability,'disponivel');
+  }
+  const paid=finish(start(initial()),'pago');
+  assert.deepEqual(demoReducer(paid,{type:'finish',id:'a1',status:'cancelado',cancelledBy:'pedido',now:3000}),paid);
+});
+test('prazo configurado permanece após operações e restauração remove histórico e configuração',()=>{
+  const configured=demoReducer(initial(),{type:'reservation-duration',minutes:5});
+  assert.equal(finish(start(configured),'falha').reservationMinutes,5);
+  const reset=demoReducer(configured,{type:'reset',products:[piece]});
+  assert.equal(reset.reservationMinutes ?? 10,10);
+  assert.deepEqual(reset.attempts,[]);
 });

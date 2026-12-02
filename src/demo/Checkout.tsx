@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { availabilityLabels, formatPrice } from '../data/products';
 import { useDemo } from './Store';
-import { isWaiting, type PaymentStatus } from './model';
+import { isWaiting, isPublished, type PaymentStatus } from './model';
 
 const messages: Record<PaymentStatus, string> = {
-  'aguardando pagamento': 'A peça está reservada somente nesta demonstração. Use os controles de simulação abaixo para experimentar os resultados.',
+  'aguardando pagamento': 'A peça está reservada somente nesta demonstração. Acompanhe aqui o estado desta tentativa.',
   pago: 'Pagamento simulado recebido. A peça foi marcada como vendida apenas nesta aba. Nenhum dinheiro foi movimentado.',
   expirado: 'A reserva simulada expirou e foi liberada. Você pode iniciar outra tentativa se a peça ainda estiver disponível.',
   cancelado: 'A tentativa foi cancelada e sua reserva simulada foi liberada.',
@@ -13,12 +13,13 @@ const messages: Record<PaymentStatus, string> = {
 
 export function Checkout({ productId }: { productId: string }) {
   const { state, dispatch } = useDemo();
-  const [minutes, setMinutes] = useState(10);
+  const minutes = state.reservationMinutes ?? 10;
   const [now, setNow] = useState(Date.now);
   const [copyMessage, setCopyMessage] = useState('');
   const attempt = state.attempts.filter(a => a.productId === productId).at(-1);
   const current = state.products.find(p => p.id === productId);
-  const product = attempt?.product || current;
+  const product = attempt?.product || (current && isPublished(current) ? current : undefined);
+  const canStart = !!current && isPublished(current) && current.availability === 'disponivel';
   const waiting = !!attempt && isWaiting(attempt);
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
@@ -29,9 +30,6 @@ export function Checkout({ productId }: { productId: string }) {
   const seconds = Math.max(0, Math.ceil(((attempt?.expiresAt || now) - now) / 1000));
   const time = `${Math.floor(seconds / 60).toString().padStart(2, '0')}:${(seconds % 60).toString().padStart(2, '0')}`;
   function start() { dispatch({ type: 'start', productId, id: `SIM-${crypto.randomUUID()}`, minutes, now: Date.now() }); }
-  function finish(status: Exclude<PaymentStatus, 'aguardando pagamento'>) {
-    if (attempt) dispatch({ type: 'finish', id: attempt.id, status, now: Date.now() });
-  }
   return <section className="shell section demo-workspace checkout">
     <nav className="breadcrumbs" aria-label="Caminho da página"><a href="#/catalogo">Catálogo</a><span aria-hidden="true">/</span><span>Checkout demonstrativo</span></nav>
     <div className="demo-heading"><p className="eyebrow">Seu garimpo, em uma prévia</p><h1>Checkout demonstrativo</h1></div>
@@ -57,19 +55,11 @@ export function Checkout({ productId }: { productId: string }) {
             }}>Copiar código de demonstração</button>
             <p role="status" className="demo-help">{copyMessage}</p>
           </>}
-          {!waiting && current?.availability === 'disponivel' && <button className="button" onClick={start}>{attempt ? 'Iniciar nova tentativa simulada' : 'Iniciar tentativa simulada'}</button>}
-          {!waiting && current?.availability !== 'disponivel' && <p className="demo-notice">{current?.availability === 'vendida' ? 'Peça vendida: novas tentativas estão bloqueadas.' : 'Peça indisponível: novas tentativas estão bloqueadas.'}</p>}
-          <div className="demo-actions">{current && <a className="text-link" href={`#/peca/${productId}`}>Voltar à peça</a>}<a className="text-link" href="#/catalogo">Continuar garimpando</a></div>
+          {!waiting && canStart && <button className="button" onClick={start}>{attempt ? 'Iniciar nova tentativa simulada' : 'Iniciar tentativa simulada'}</button>}
+          {!waiting && !canStart && <p className="demo-notice">{current?.availability === 'vendida' ? 'Peça vendida: novas tentativas estão bloqueadas.' : 'Peça indisponível: novas tentativas estão bloqueadas.'}</p>}
+          <div className="demo-actions">{current && isPublished(current) && <a className="text-link" href={`#/peca/${productId}`}>Voltar à peça</a>}<a className="text-link" href="#/catalogo">Continuar garimpando</a></div>
         </div>
-        <details className="demo-panel simulation-controls"><summary>Controles da demonstração</summary>
-          <p>Estes controles alteram apenas o estado local. Em um sistema real, só o backend poderá confirmar o pagamento.</p>
-          <label>Prazo da próxima reserva<select value={minutes} disabled={waiting} onChange={e => setMinutes(Number(e.target.value))}>{[1, 5, 10, 30].map(m => <option value={m} key={m}>{m} {m === 1 ? 'minuto' : 'minutos'}</option>)}</select></label>
-          <p className="demo-help">Prazo de demonstração, não uma regra do Pix.</p>
-          <div className="demo-actions"><button className="button" disabled={!waiting} onClick={() => finish('pago')}>Simular pagamento recebido</button>
-            <button className="button demo-secondary" disabled={!waiting} onClick={() => finish('expirado')}>Simular expiração</button>
-            <button className="button demo-secondary" disabled={!waiting} onClick={() => finish('falha')}>Simular falha</button>
-            <button className="button demo-secondary" disabled={!waiting} onClick={() => finish('cancelado')}>Cancelar tentativa</button></div>
-        </details>
+
       </div>
     </div>
     <p className="demo-notice">A reserva existe somente nesta aba e não protege estoque entre pessoas ou dispositivos. Navegar por este site mantém a tentativa; recarregar ou fechar a página apaga todos os dados da demonstração.</p>

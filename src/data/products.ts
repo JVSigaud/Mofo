@@ -9,6 +9,8 @@ export type Product = {
   conditionDetails: string;
   priceCents: number;
   availability: Availability;
+  published?: boolean;
+  archived?: boolean;
   measurements: [string, string][];
   images: { src: string; alt: string; label: string }[];
   stock: 1;
